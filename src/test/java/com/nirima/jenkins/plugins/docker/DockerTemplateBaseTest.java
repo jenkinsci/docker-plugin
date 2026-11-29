@@ -738,7 +738,8 @@ class DockerTemplateBaseTest {
         final DockerTemplateBase.DescriptorImpl descriptor = new DockerTemplateBase.DescriptorImpl();
 
         assertThat(descriptor.doCheckSysctlsString("").kind, is(FormValidation.Kind.OK));
-        assertThat(descriptor.doCheckSysctlsString("net.ipv4.tcp_keepalive_time=1234").kind, is(FormValidation.Kind.OK));
+        assertThat(
+                descriptor.doCheckSysctlsString("net.ipv4.tcp_keepalive_time=1234").kind, is(FormValidation.Kind.OK));
         assertThat(descriptor.doCheckSysctlsString("no-equals-sign").kind, is(FormValidation.Kind.ERROR));
         assertThat(descriptor.doCheckSysctlsString("=1234").kind, is(FormValidation.Kind.ERROR));
     }
@@ -752,10 +753,7 @@ class DockerTemplateBaseTest {
 
         // anything else, we should set things
         testFillContainerSysctls(
-                "one",
-                "net.ipv4.tcp_keepalive_time=1234",
-                true,
-                Map.of("net.ipv4.tcp_keepalive_time", "1234"));
+                "one", "net.ipv4.tcp_keepalive_time=1234", true, Map.of("net.ipv4.tcp_keepalive_time", "1234"));
         testFillContainerSysctls(
                 "multiple",
                 "net.ipv4.tcp_keepalive_time=1234\n\nnet.ipv4.tcp_keepalive_intvl=10\n",
@@ -767,8 +765,7 @@ class DockerTemplateBaseTest {
             final String imageName,
             final String sysctlsStringToSet,
             final boolean sysctlsStringExpectedToSet,
-            final Map<String, String> expectedSysctls
-    ) {
+            final Map<String, String> expectedSysctls) {
         final CreateContainerCmd mockCmd = mock(CreateContainerCmd.class);
         final HostConfig mockHostConfig = mock(HostConfig.class);
         when(mockCmd.getHostConfig()).thenReturn(mockHostConfig);

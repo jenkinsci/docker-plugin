@@ -1316,7 +1316,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         if (!Objects.equals(extraHosts, that.extraHosts)) {
             return false;
         }
-        if (!Objects.equals(sysctls, that.sysctls)) {      // <-- new
+        if (!Objects.equals(sysctls, that.sysctls)) {
             return false;
         }
         if (!Objects.equals(extraDockerLabels, that.extraDockerLabels)) {
