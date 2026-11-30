@@ -1461,6 +1461,10 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         public FormValidation doCheckSysctlsString(@QueryParameter String sysctlsString) {
             final List<String> sysctls = splitAndFilterEmptyList(sysctlsString, "\n");
             for (String sysctl : sysctls) {
+                sysctl = sysctl.trim();
+                if (sysctl.isEmpty()) {
+                    continue;
+                }
                 if (sysctl.indexOf('=') <= 0) {
                     return FormValidation.error("Invalid sysctl '%s' (expected key=value)", sysctl);
                 }
