@@ -128,7 +128,7 @@
       <f:expandableTextbox />
     </f:entry>
 
-    <f:entry title="${%Systctl}" field="sysctlsString">
+    <f:entry title="${%Systctls}" field="sysctlsString">
       <f:expandableTextbox />
     </f:entry>
 
