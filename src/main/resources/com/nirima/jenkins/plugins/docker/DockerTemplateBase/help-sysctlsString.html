@@ -1,0 +1,19 @@
+<div>
+    Kernel parameters (sysctls) to set inside the agent container.
+    This is equivalent to the <code>--sysctl</code> option of <code>docker run</code>.
+    <p>
+        Enter one setting per line, in the format <code>key=value</code>.
+        Blank lines are ignored.
+    </p>
+    <p>
+        Example:
+    </p>
+    <pre>net.ipv4.tcp_keepalive_time=1234
+net.ipv4.tcp_keepalive_intvl=10</pre>
+    <p>
+        Docker only allows some sysctls to be set per container (generally
+        namespaced ones such as <code>net.*</code>), and some are not permitted
+        with certain network modes. If Docker rejects a setting, the agent
+        container will fail to start, so check the Jenkins log for the error.
+    </p>
+</div>
