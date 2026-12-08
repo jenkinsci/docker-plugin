@@ -46,7 +46,7 @@ class DockerTemplateBaseTest {
     static void tearDownClass() {
         JenkinsUtils.setTestInstanceId(null);
     }
-    
+
     @Test
     void fillContainerConfigWithInitEnabled() {
         final CreateContainerCmd cmd = mock(CreateContainerCmd.class);

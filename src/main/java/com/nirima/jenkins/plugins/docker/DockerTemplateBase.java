@@ -810,7 +810,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         hostConfig(containerConfig).withPublishAllPorts(bindAllPorts);
         hostConfig(containerConfig).withPrivileged(privileged);
 
-        if(init) {
+        if (init) {
             hostConfig(containerConfig).withInit(true);
         }
 
@@ -1217,7 +1217,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         if (privileged != that.privileged) {
             return false;
         }
-        if(init != that.init) {
+        if (init != that.init) {
             return false;
         }
         if (tty != that.tty) {
