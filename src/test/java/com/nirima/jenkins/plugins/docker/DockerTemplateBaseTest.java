@@ -5,6 +5,9 @@ import static org.hamcrest.Matchers.endsWithIgnoringCase;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyList;
 import static org.mockito.Mockito.anyLong;
@@ -42,6 +45,27 @@ class DockerTemplateBaseTest {
     @AfterAll
     static void tearDownClass() {
         JenkinsUtils.setTestInstanceId(null);
+    }
+
+    @Test
+    void fillContainerConfigWithInitEnabled() {
+        final CreateContainerCmd cmd = mock(CreateContainerCmd.class);
+        final HostConfig hostConfig = mock(HostConfig.class);
+        when(cmd.getHostConfig()).thenReturn(hostConfig);
+        final DockerTemplateBase template = new DockerTemplateBase("test-image");
+        template.setInit(true);
+        template.fillContainerConfig(cmd);
+        verify(hostConfig).withInit(true);
+    }
+
+    @Test
+    void fillContainerConfigLeavesInitUnsetByDefault() {
+        final CreateContainerCmd cmd = mock(CreateContainerCmd.class);
+        final HostConfig hostConfig = mock(HostConfig.class);
+        when(cmd.getHostConfig()).thenReturn(hostConfig);
+        final DockerTemplateBase template = new DockerTemplateBase("test-image");
+        template.fillContainerConfig(cmd);
+        verify(hostConfig, never()).withInit(any());
     }
 
     // https://github.com/jenkinsci/docker-plugin/pull/643
