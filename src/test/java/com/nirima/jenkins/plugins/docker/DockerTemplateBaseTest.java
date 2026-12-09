@@ -1,6 +1,7 @@
 package com.nirima.jenkins.plugins.docker;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWithIgnoringCase;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
@@ -636,6 +637,47 @@ class DockerTemplateBaseTest {
         instanceUnderTest.fillContainerConfig(mockCmd);
 
         verify(mockHostConfig).withMounts(List.of(expectedMountsSet));
+    }
+
+    @Test
+    void fillContainerConfigGivenReadOnlyRootfs() {
+        final CreateContainerCmd mockCmd = mock(CreateContainerCmd.class);
+        final HostConfig mockHostConfig = mock(HostConfig.class);
+        when(mockCmd.getHostConfig()).thenReturn(mockHostConfig);
+        final DockerTemplateBase instanceUnderTest = new DockerTemplateBase("readOnlyRootfs");
+        instanceUnderTest.setReadOnlyRootfs(true);
+
+        instanceUnderTest.fillContainerConfig(mockCmd);
+
+        verify(mockHostConfig).withReadonlyRootfs(true);
+    }
+
+    @Test
+    void fillContainerConfigDefaultsToWritableRootfs() {
+        final CreateContainerCmd mockCmd = mock(CreateContainerCmd.class);
+        final HostConfig mockHostConfig = mock(HostConfig.class);
+        when(mockCmd.getHostConfig()).thenReturn(mockHostConfig);
+        final DockerTemplateBase instanceUnderTest = new DockerTemplateBase("writableRootfs");
+
+        assertThat(instanceUnderTest.isReadOnlyRootfs(), is(false));
+        instanceUnderTest.fillContainerConfig(mockCmd);
+
+        verify(mockHostConfig).withReadonlyRootfs(false);
+    }
+
+    @Test
+    void readOnlyRootfsIsPartOfEqualsHashCodeAndToString() {
+        final DockerTemplateBase writable = new DockerTemplateBase("image");
+        final DockerTemplateBase readOnly = new DockerTemplateBase("image");
+        readOnly.setReadOnlyRootfs(true);
+
+        assertThat(readOnly, not(writable));
+        assertThat(readOnly.hashCode(), not(writable.hashCode()));
+        assertThat(readOnly.toString(), containsString("readOnlyRootfs=true"));
+
+        writable.setReadOnlyRootfs(true);
+        assertThat(readOnly, is(writable));
+        assertThat(readOnly.hashCode(), is(writable.hashCode()));
     }
 
     @Test
