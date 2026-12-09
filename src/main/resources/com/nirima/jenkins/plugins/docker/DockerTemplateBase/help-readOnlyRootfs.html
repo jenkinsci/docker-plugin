@@ -1,0 +1,10 @@
+<div>
+    Mount the container's root filesystem as read-only, like <code>docker run --read-only</code>.
+    <br><br>
+    The agent still needs somewhere to write: its workspace and remoting work directory (under the
+    template's remote file system root) and usually <code>/tmp</code>.
+    Provide those as mounts, for example a volume for the remote file system root and
+    <code>type=tmpfs,destination=/tmp</code>, otherwise the agent fails to start.
+    <br><br>
+    Consult <a href="https://docs.docker.com/reference/cli/docker/container/run/#read-only">Docker Run Documentation</a> for further information.
+</div>
