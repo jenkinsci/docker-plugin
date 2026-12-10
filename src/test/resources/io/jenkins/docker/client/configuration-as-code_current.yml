@@ -17,6 +17,7 @@ jenkins:
                 - "type=tmpfs,destination=/run"
                 - "type=bind,src=/var/run/docker.sock,dst=/var/run/docker.sock"
                 - "type=volume,src=hello,dst=/world"
+              readOnlyRootfs: true
               environmentsString: |
                 hello=world
                 foo=bar

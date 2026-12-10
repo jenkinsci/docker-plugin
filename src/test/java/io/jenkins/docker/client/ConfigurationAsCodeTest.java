@@ -41,6 +41,7 @@ class ConfigurationAsCodeTest {
                         "type=bind,src=/var/run/docker.sock,dst=/var/run/docker.sock",
                         "type=volume,src=hello,dst=/world"));
         assertThat(template.getEnvironmentsString(), is("hello=world\nfoo=bar"));
+        assertThat(template.getDockerTemplateBase().isReadOnlyRootfs(), is(true));
         assertThat(template.getRemoteFs(), is("/home/jenkins/agent"));
         assertThat(template.getConnector(), instanceOf(DockerComputerAttachConnector.class));
         assertThat(((DockerComputerAttachConnector) template.getConnector()).getUser(), is("jenkins"));

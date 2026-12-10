@@ -137,6 +137,11 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
     private boolean init;
     public boolean tty;
 
+    /**
+     * --read-only argument to docker run command.
+     */
+    private boolean readOnlyRootfs;
+
     private @CheckForNull String macAddress;
 
     private @CheckForNull List<String> extraHosts;
@@ -576,6 +581,15 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         this.tty = tty;
     }
 
+    public boolean isReadOnlyRootfs() {
+        return readOnlyRootfs;
+    }
+
+    @DataBoundSetter
+    public void setReadOnlyRootfs(boolean readOnlyRootfs) {
+        this.readOnlyRootfs = readOnlyRootfs;
+    }
+
     @CheckForNull
     public String getMacAddress() {
         return trimToNull(macAddress);
@@ -809,6 +823,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         hostConfig(containerConfig).withPortBindings(Iterables.toArray(getPortMappings(), PortBinding.class));
         hostConfig(containerConfig).withPublishAllPorts(bindAllPorts);
         hostConfig(containerConfig).withPrivileged(privileged);
+        hostConfig(containerConfig).withReadonlyRootfs(readOnlyRootfs);
 
         if (init) {
             hostConfig(containerConfig).withInit(true);
@@ -1223,6 +1238,9 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         if (tty != that.tty) {
             return false;
         }
+        if (readOnlyRootfs != that.readOnlyRootfs) {
+            return false;
+        }
         if (!image.equals(that.image)) {
             return false;
         }
@@ -1344,6 +1362,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         result = 31 * result + (capabilitiesToAdd != null ? capabilitiesToAdd.hashCode() : 0);
         result = 31 * result + (capabilitiesToDrop != null ? capabilitiesToDrop.hashCode() : 0);
         result = 31 * result + (tty ? 1 : 0);
+        result = 31 * result + (readOnlyRootfs ? 1 : 0);
         result = 31 * result + (macAddress != null ? macAddress.hashCode() : 0);
         result = 31 * result + (extraHosts != null ? extraHosts.hashCode() : 0);
         result = 31 * result + (extraDockerLabels != null ? extraDockerLabels.hashCode() : 0);
@@ -1382,6 +1401,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         bldToString(sb, "privileged", privileged);
         bldToString(sb, "init", init);
         bldToString(sb, "tty", tty);
+        bldToString(sb, "readOnlyRootfs", readOnlyRootfs);
         bldToString(sb, "macAddress'", macAddress);
         bldToString(sb, "extraHosts", extraHosts);
         bldToString(sb, "securityOpts", securityOpts);
