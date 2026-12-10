@@ -29,14 +29,39 @@ import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import hudson.model.Result;
+import hudson.model.queue.QueueTaskFuture;
 import io.jenkins.docker.connector.DockerComputerAttachConnector;
 import io.jenkins.docker.connector.DockerComputerConnector;
 import io.jenkins.docker.connector.DockerComputerJNLPConnector;
 import io.jenkins.docker.connector.DockerComputerSSHConnector;
 import java.io.Serializable;
+import java.util.concurrent.TimeUnit;
+import org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition;
+import org.jenkinsci.plugins.workflow.job.WorkflowJob;
+import org.jenkinsci.plugins.workflow.job.WorkflowRun;
 import org.junit.jupiter.api.Test;
+import org.jvnet.hudson.test.JenkinsRule;
+import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
+@WithJenkins
 class DockerNodeStepExecutionTest {
+
+    @Test
+    void missingDockerCloudFailsPipeline(JenkinsRule rule) throws Exception {
+        WorkflowJob job = rule.createProject(WorkflowJob.class, "missing-cloud");
+        job.setDefinition(new CpsFlowDefinition("dockerNode('jenkins/agent') { echo 'Agent started' }", true));
+        QueueTaskFuture<WorkflowRun> build = job.scheduleBuild2(0);
+        try {
+            WorkflowRun run = build.get(20, TimeUnit.SECONDS);
+            rule.assertBuildStatus(Result.FAILURE, run);
+            rule.assertLogContains(
+                    "Must either specify dockerHost/credentialsId, or define at least one Docker cloud", run);
+            rule.assertLogNotContains("Agent started", run);
+        } finally {
+            build.cancel(true);
+        }
+    }
 
     @Test
     void testIsSerializableDockerComputerConnector() throws Exception {
