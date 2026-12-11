@@ -808,6 +808,14 @@ class DockerTemplateBaseTest {
                 descriptor.doCheckSysctlsString("net.ipv4.tcp_keepalive_time=1234").kind, is(FormValidation.Kind.OK));
         assertThat(descriptor.doCheckSysctlsString("no-equals-sign").kind, is(FormValidation.Kind.ERROR));
         assertThat(descriptor.doCheckSysctlsString("=1234").kind, is(FormValidation.Kind.ERROR));
+        assertThat(descriptor.doCheckSysctlsString("   ").kind, is(FormValidation.Kind.OK));
+        assertThat(descriptor.doCheckSysctlsString(" =1234").kind, is(FormValidation.Kind.ERROR));
+        assertThat(descriptor.doCheckSysctlsString("\t=1234").kind, is(FormValidation.Kind.ERROR));
+        assertThat(
+                descriptor.doCheckSysctlsString(
+                                "net.ipv4.tcp_keepalive_time=1234\n   \nnet.ipv4.tcp_keepalive_intvl=10")
+                        .kind,
+                is(FormValidation.Kind.OK));
     }
 
     @Test
