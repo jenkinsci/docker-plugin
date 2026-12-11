@@ -104,6 +104,10 @@
       <span class="warning">at your own risk</span>
     </f:entry>
 
+    <f:entry title="${%Use Docker init}" field="init">
+      <f:checkbox />
+    </f:entry>
+
     <f:entry title="${%Security Options}" field="securityOptsString">
       <f:expandableTextbox />
     </f:entry>
@@ -117,6 +121,10 @@
     </f:entry>
 
     <f:entry title="${%Allocate a pseudo-TTY}" field="tty">
+      <f:checkbox />
+    </f:entry>
+
+    <f:entry title="${%Read-only root filesystem}" field="readOnlyRootfs">
       <f:checkbox />
     </f:entry>
 

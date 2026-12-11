@@ -23,6 +23,7 @@ docker:
         type=tmpfs,destination=/run
         type=bind,src=/var/run/docker.sock,dst=/var/run/docker.sock
         type=volume,src=hello,dst=/world
+      readOnlyRootfs: true
     instanceCapStr: "10"
     labelString: "docker-agent"
     remoteFs: "/home/jenkins/agent"
