@@ -146,6 +146,8 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
 
     private @CheckForNull List<String> extraHosts;
 
+    private @CheckForNull Map<String, String> sysctls;
+
     private @CheckForNull List<String> securityOpts;
 
     private @CheckForNull List<String> capabilitiesToAdd;
@@ -623,6 +625,28 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
     }
 
     @CheckForNull
+    public Map<String, String> getSysctls() {
+        return fixEmpty(sysctls);
+    }
+
+    @NonNull
+    public String getSysctlsString() {
+        if (sysctls == null) {
+            return "";
+        }
+        return Joiner.on("\n").withKeyValueSeparator("=").join(sysctls);
+    }
+
+    public void setSysctls(Map<String, String> sysctls) {
+        this.sysctls = fixEmpty(sysctls);
+    }
+
+    @DataBoundSetter
+    public void setSysctlsString(String sysctlsString) {
+        setSysctls(splitAndFilterEmptyMap(sysctlsString, "\n"));
+    }
+
+    @CheckForNull
     public List<String> getSecurityOpts() {
         return fixEmpty(securityOpts);
     }
@@ -952,6 +976,11 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         final List<String> extraHostsOrNull = getExtraHosts();
         if (CollectionUtils.isNotEmpty(extraHostsOrNull)) {
             hostConfig(containerConfig).withExtraHosts(extraHostsOrNull.toArray(new String[0]));
+        }
+
+        final Map<String, String> sysctlsOrNull = getSysctls();
+        if (sysctlsOrNull != null && !sysctlsOrNull.isEmpty()) {
+            hostConfig(containerConfig).withSysctls(sysctlsOrNull);
         }
 
         final Integer shmSizeOrNull = getShmSize();
@@ -1322,6 +1351,9 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         if (!Objects.equals(extraHosts, that.extraHosts)) {
             return false;
         }
+        if (!Objects.equals(sysctls, that.sysctls)) {
+            return false;
+        }
         if (!Objects.equals(extraDockerLabels, that.extraDockerLabels)) {
             return false;
         }
@@ -1365,6 +1397,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         result = 31 * result + (readOnlyRootfs ? 1 : 0);
         result = 31 * result + (macAddress != null ? macAddress.hashCode() : 0);
         result = 31 * result + (extraHosts != null ? extraHosts.hashCode() : 0);
+        result = 31 * result + (sysctls != null ? sysctls.hashCode() : 0);
         result = 31 * result + (extraDockerLabels != null ? extraDockerLabels.hashCode() : 0);
         return result;
     }
@@ -1404,6 +1437,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         bldToString(sb, "readOnlyRootfs", readOnlyRootfs);
         bldToString(sb, "macAddress'", macAddress);
         bldToString(sb, "extraHosts", extraHosts);
+        bldToString(sb, "sysctls", sysctls);
         bldToString(sb, "securityOpts", securityOpts);
         bldToString(sb, "capabilitiesToAdd", capabilitiesToAdd);
         bldToString(sb, "capabilitiesToDrop", capabilitiesToDrop);
@@ -1458,6 +1492,20 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
             for (String extraHost : extraHosts) {
                 if (extraHost.trim().split(":").length < 2) {
                     return FormValidation.error("Wrong extraHost format: '%s'", extraHost);
+                }
+            }
+            return FormValidation.ok();
+        }
+
+        public FormValidation doCheckSysctlsString(@QueryParameter String sysctlsString) {
+            final List<String> sysctls = splitAndFilterEmptyList(sysctlsString, "\n");
+            for (String sysctl : sysctls) {
+                final String line = sysctl.trim();
+                if (line.isEmpty()) {
+                    continue;
+                }
+                if (line.indexOf('=') <= 0) {
+                    return FormValidation.error("Invalid sysctl '%s' (expected key=value)", sysctl);
                 }
             }
             return FormValidation.ok();

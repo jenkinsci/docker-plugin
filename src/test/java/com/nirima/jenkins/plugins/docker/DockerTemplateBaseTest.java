@@ -798,4 +798,60 @@ class DockerTemplateBaseTest {
 
         verify(mockHostConfig).withVolumesFrom(expectedVolumesFromSet);
     }
+
+    @Test
+    void validateSysctlsString() {
+        final DockerTemplateBase.DescriptorImpl descriptor = new DockerTemplateBase.DescriptorImpl();
+
+        assertThat(descriptor.doCheckSysctlsString("").kind, is(FormValidation.Kind.OK));
+        assertThat(
+                descriptor.doCheckSysctlsString("net.ipv4.tcp_keepalive_time=1234").kind, is(FormValidation.Kind.OK));
+        assertThat(descriptor.doCheckSysctlsString("no-equals-sign").kind, is(FormValidation.Kind.ERROR));
+        assertThat(descriptor.doCheckSysctlsString("=1234").kind, is(FormValidation.Kind.ERROR));
+        assertThat(descriptor.doCheckSysctlsString("   ").kind, is(FormValidation.Kind.OK));
+        assertThat(descriptor.doCheckSysctlsString(" =1234").kind, is(FormValidation.Kind.ERROR));
+        assertThat(descriptor.doCheckSysctlsString("\t=1234").kind, is(FormValidation.Kind.ERROR));
+        assertThat(
+                descriptor.doCheckSysctlsString(
+                                "net.ipv4.tcp_keepalive_time=1234\n   \nnet.ipv4.tcp_keepalive_intvl=10")
+                        .kind,
+                is(FormValidation.Kind.OK));
+    }
+
+    @Test
+    void fillContainerConfigGivenSysctlsThenSetsSysctls() {
+        // null/empty values result in no value being set
+        testFillContainerSysctls("null", null, false, null);
+        testFillContainerSysctls("empty", "", false, null);
+        testFillContainerSysctls("spaces", "\n\n", false, null);
+
+        // anything else, we should set things
+        testFillContainerSysctls(
+                "one", "net.ipv4.tcp_keepalive_time=1234", true, Map.of("net.ipv4.tcp_keepalive_time", "1234"));
+        testFillContainerSysctls(
+                "multiple",
+                "net.ipv4.tcp_keepalive_time=1234\n\nnet.ipv4.tcp_keepalive_intvl=10\n",
+                true,
+                Map.of("net.ipv4.tcp_keepalive_time", "1234", "net.ipv4.tcp_keepalive_intvl", "10"));
+    }
+
+    private static void testFillContainerSysctls(
+            final String imageName,
+            final String sysctlsStringToSet,
+            final boolean sysctlsStringExpectedToSet,
+            final Map<String, String> expectedSysctls) {
+        final CreateContainerCmd mockCmd = mock(CreateContainerCmd.class);
+        final HostConfig mockHostConfig = mock(HostConfig.class);
+        when(mockCmd.getHostConfig()).thenReturn(mockHostConfig);
+        final DockerTemplateBase instanceUnderTest = new DockerTemplateBase(imageName);
+        instanceUnderTest.setSysctlsString(sysctlsStringToSet);
+
+        instanceUnderTest.fillContainerConfig(mockCmd);
+
+        if (sysctlsStringExpectedToSet) {
+            verify(mockHostConfig, times(1)).withSysctls(expectedSysctls);
+        } else {
+            verify(mockHostConfig, never()).withSysctls(any());
+        }
+    }
 }
