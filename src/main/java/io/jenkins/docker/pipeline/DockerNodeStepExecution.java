@@ -113,7 +113,13 @@ class DockerNodeStepExecution extends StepExecution {
     public boolean start() throws Exception {
         final TaskListener listener = getContext().get(TaskListener.class);
         listener.getLogger().println("Launching new docker node based on " + image);
-        task = CompletableFuture.supplyAsync(() -> createNode(listener));
+        final DockerAPI api;
+        if (dockerHost == null && credentialsId == null) {
+            api = defaultApi();
+        } else {
+            api = new DockerAPI(new DockerServerEndpoint(dockerHost, credentialsId));
+        }
+        task = CompletableFuture.supplyAsync(() -> createNode(api, listener));
         task.thenAccept(node -> invokeBody(node, listener));
         return false;
     }
@@ -130,19 +136,12 @@ class DockerNodeStepExecution extends StepExecution {
         }
     }
 
-    private DockerTransientNode createNode(TaskListener listener) {
+    private DockerTransientNode createNode(DockerAPI api, TaskListener listener) {
         final String uuid = UUID.randomUUID().toString();
         final DockerTemplate t = new DockerTemplate(
                 // TODO call .setPullCredentialsId and also add option to .setRegistryUrl or similar
                 new DockerTemplateBase(image), (DockerComputerConnector) connector, uuid, remoteFs, "1");
         t.setMode(Node.Mode.EXCLUSIVE);
-
-        final DockerAPI api;
-        if (dockerHost == null && credentialsId == null) {
-            api = defaultApi();
-        } else {
-            api = new DockerAPI(new DockerServerEndpoint(dockerHost, credentialsId));
-        }
 
         final DockerTransientNode node;
         Computer computer = null;
