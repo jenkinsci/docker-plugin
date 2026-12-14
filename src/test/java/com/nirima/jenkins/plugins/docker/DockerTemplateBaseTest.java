@@ -26,6 +26,7 @@ import com.github.dockerjava.api.model.Capability;
 import com.github.dockerjava.api.model.HostConfig;
 import com.github.dockerjava.api.model.Mount;
 import com.github.dockerjava.api.model.MountType;
+import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.TmpfsOptions;
 import com.github.dockerjava.api.model.VolumesFrom;
 import com.nirima.jenkins.plugins.docker.utils.JenkinsUtils;
@@ -853,5 +854,32 @@ class DockerTemplateBaseTest {
         } else {
             verify(mockHostConfig, never()).withSysctls(any());
         }
+    }
+
+    @Test
+    void getPortMappingsParsesTheExamplesFromTheHelp() {
+        assertPortMappings("8080:80", "null:8080->80/tcp");
+        assertPortMappings("7000:7000 8080:80", "null:7000->7000/tcp", "null:8080->80/tcp");
+        assertPortMappings("127.0.0.1:8080:80", "127.0.0.1:8080->80/tcp");
+        assertPortMappings("5000:5000/udp", "null:5000->5000/udp");
+        assertPortMappings("80", "null:null->80/tcp");
+        final DockerTemplateBase withRange = new DockerTemplateBase("image");
+        withRange.setBindPorts("7000-7010:7000-7010");
+        assertThrows(IllegalArgumentException.class, withRange::getPortMappings);
+    }
+
+    private static void assertPortMappings(String bindPorts, String... expected) {
+        final DockerTemplateBase template = new DockerTemplateBase("image");
+        template.setBindPorts(bindPorts);
+        final StringBuilder actual = new StringBuilder();
+        for (PortBinding binding : template.getPortMappings()) {
+            actual.append(actual.length() == 0 ? "" : " ")
+                    .append(binding.getBinding().getHostIp())
+                    .append(':')
+                    .append(binding.getBinding().getHostPortSpec())
+                    .append("->")
+                    .append(binding.getExposedPort());
+        }
+        assertThat(bindPorts, actual.toString(), is(String.join(" ", expected)));
     }
 }
