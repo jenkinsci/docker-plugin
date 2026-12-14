@@ -58,9 +58,12 @@ import org.kohsuke.accmod.restrictions.NoExternalUse;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.DataBoundSetter;
 import org.kohsuke.stapler.QueryParameter;
+import org.kohsuke.stapler.export.Exported;
+import org.kohsuke.stapler.export.ExportedBean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+@ExportedBean
 public class DockerTemplate implements Describable<DockerTemplate> {
     /**
      * The default timeout in seconds ({@value #DEFAULT_STOP_TIMEOUT}s) to wait during container shutdown
@@ -153,6 +156,7 @@ public class DockerTemplate implements Describable<DockerTemplate> {
 
     // -- DockerTemplateBase mixin
 
+    @Exported
     public String getImage() {
         return dockerTemplateBase.getImage();
     }
@@ -363,6 +367,7 @@ public class DockerTemplate implements Describable<DockerTemplate> {
     }
 
     @CheckForNull
+    @Exported
     public String getLabelString() {
         return labelString;
     }
