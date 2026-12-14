@@ -30,11 +30,13 @@ import com.github.dockerjava.api.model.TmpfsOptions;
 import com.github.dockerjava.api.model.VolumesFrom;
 import com.nirima.jenkins.plugins.docker.utils.JenkinsUtils;
 import hudson.util.FormValidation;
+import hudson.util.FormValidation.Kind;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.jvnet.hudson.test.Issue;
 
 class DockerTemplateBaseTest {
 
@@ -769,14 +771,76 @@ class DockerTemplateBaseTest {
         final DockerTemplateBase.DescriptorImpl descriptor = new DockerTemplateBase.DescriptorImpl();
 
         assertThat(
-                descriptor.doCheckMountsString("type=tmpfs,destination=/tmp,tmpfs-noexec=true").kind,
+                descriptor.doCheckMountsString("type=tmpfs,destination=/tmp,tmpfs-noexec=true", null).kind,
                 is(FormValidation.Kind.OK));
         assertThat(
-                descriptor.doCheckMountsString("type=bind,destination=/tmp,tmpfs-noexec=true").kind,
+                descriptor.doCheckMountsString("type=bind,destination=/tmp,tmpfs-noexec=true", null).kind,
                 is(FormValidation.Kind.ERROR));
         assertThat(
-                descriptor.doCheckMountsString("type=tmpfs,destination=/tmp,tmpfs-noexec=maybe").kind,
+                descriptor.doCheckMountsString("type=tmpfs,destination=/tmp,tmpfs-noexec=maybe", null).kind,
                 is(FormValidation.Kind.ERROR));
+    }
+
+    @Issue("JENKINS-53666")
+    @Test
+    void validateMountsSharingRemoteFs() {
+        final DockerTemplateBase.DescriptorImpl descriptor = new DockerTemplateBase.DescriptorImpl();
+
+        // the configuration from the issue: the remote FS root is bind mounted from the host
+        assertMountCheck(
+                descriptor, "type=bind,source=/home/jenkins,target=/home/jenkins", "/home/jenkins", Kind.WARNING);
+        assertMountCheck(descriptor, "type=volume,source=agents,target=/home", "/home/jenkins/", Kind.WARNING);
+        assertMountCheck(
+                descriptor, "type=bind,src=/srv/ws,dst=/home/jenkins/workspace", "/home/jenkins", Kind.WARNING);
+        assertMountCheck(
+                descriptor, "type=bind,src=/srv/ws,dst=/home/jenkins/workspace/job", "/home/jenkins", Kind.WARNING);
+        assertMountCheck(
+                descriptor,
+                "type=tmpfs,destination=/tmp\ntype=bind,source=/home/jenkins,target=/home/jenkins",
+                "/home/jenkins",
+                Kind.WARNING);
+
+        // mounts that do not share the root or the workspace between agents
+        assertMountCheck(descriptor, "type=bind,source=/srv/m2,target=/home/jenkins/.m2", "/home/jenkins", Kind.OK);
+        assertMountCheck(descriptor, "type=bind,source=/srv/x,target=/home/jenkins2", "/home/jenkins", Kind.OK);
+        assertMountCheck(
+                descriptor, "type=bind,source=/srv/x,target=/home/jenkins/workspace2", "/home/jenkins", Kind.OK);
+        assertMountCheck(descriptor, "type=tmpfs,destination=/home/jenkins", "/home/jenkins", Kind.OK);
+        assertMountCheck(
+                descriptor,
+                "type=bind,source=/srv/ref,target=/home/jenkins/workspace/ref,readonly",
+                "/home/jenkins",
+                Kind.OK);
+        assertMountCheck(descriptor, "type=volume,target=/home/jenkins", "/home/jenkins", Kind.OK);
+        assertMountCheck(descriptor, "type=bind,source=/home/jenkins,target=/home/jenkins", null, Kind.OK);
+        assertMountCheck(descriptor, "type=bind,source=/home/jenkins,target=/home/jenkins", "", Kind.OK);
+
+        // Windows containers use drive letters, backslashes, and paths that ignore case
+        assertMountCheck(
+                descriptor,
+                "type=bind,source=D:\\ws,target=c:\\users\\jenkins\\workspace",
+                "C:\\Users\\Jenkins",
+                Kind.WARNING);
+        assertMountCheck(descriptor, "type=bind,source=D:\\ws,target=C:/Users", "C:\\Users\\Jenkins\\", Kind.WARNING);
+        assertMountCheck(
+                descriptor, "type=bind,source=D:\\m2,target=C:\\Users\\Jenkins\\.m2", "C:\\Users\\Jenkins", Kind.OK);
+
+        // without a remote FS root the agent uses the image's working directory, which the form cannot know
+        final FormValidation unchecked =
+                descriptor.doCheckMountsString("type=bind,source=/home/jenkins,target=/home/jenkins", " ");
+        assertThat(unchecked.kind, is(Kind.OK));
+        assertThat(unchecked.getMessage(), is((String) null));
+
+        // a syntax error is still an error
+        assertMountCheck(descriptor, "type=bind,source=/home/jenkins", "/home/jenkins", Kind.ERROR);
+    }
+
+    private static void assertMountCheck(
+            DockerTemplateBase.DescriptorImpl descriptor, String mounts, String remoteFs, Kind expected) {
+        assertThat(
+                mounts + " with remoteFs " + remoteFs,
+                descriptor.doCheckMountsString(mounts, remoteFs).kind,
+                is(expected));
     }
 
     @Test
