@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWithIgnoringCase;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -853,5 +854,49 @@ class DockerTemplateBaseTest {
         } else {
             verify(mockHostConfig, never()).withSysctls(any());
         }
+    }
+
+    @Test
+    void fillContainerConfigGivenRuntimeThenSetsRuntime() {
+        // null/empty/blank values result in no value being set
+        testFillContainerRuntime("null", null, false, null);
+        testFillContainerRuntime("empty", "", false, null);
+        testFillContainerRuntime("spaces", "   ", false, null);
+
+        // anything else, we should set things (trimmed)
+        testFillContainerRuntime("runc", "runc", true, "runc");
+        testFillContainerRuntime("trimmed", "  sysbox-runc  ", true, "sysbox-runc");
+    }
+
+    private static void testFillContainerRuntime(
+            final String imageName,
+            final String runtimeToSet,
+            final boolean runtimeIsExpectedToBeSet,
+            final String expectedRuntime) {
+        // Given
+        final CreateContainerCmd mockCmd = mock(CreateContainerCmd.class);
+        final HostConfig mockHostConfig = mock(HostConfig.class);
+        when(mockCmd.getHostConfig()).thenReturn(mockHostConfig);
+        final DockerTemplateBase instanceUnderTest = new DockerTemplateBase(imageName);
+        instanceUnderTest.setRuntime(runtimeToSet);
+
+        // When
+        instanceUnderTest.fillContainerConfig(mockCmd);
+
+        // Then
+        if (runtimeIsExpectedToBeSet) {
+            verify(mockHostConfig, times(1)).withRuntime(expectedRuntime);
+        } else {
+            verify(mockHostConfig, never()).withRuntime(any());
+        }
+    }
+
+    @Test
+    void runtimeISTrimAndBlankBecomesNull() {
+        final DockerTemplateBase template = new DockerTemplateBase("some-image");
+        template.setRuntime("  nvidia  ");
+        assertThat(template.getRuntime(), is("nvidia"));
+        template.setRuntime("   ");
+        assertNull(template.getRuntime());
     }
 }
