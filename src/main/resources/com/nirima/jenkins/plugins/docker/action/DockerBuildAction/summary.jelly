@@ -1,20 +1,25 @@
 <?jelly escape-by-default='true'?>
 <j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:d="jelly:define" xmlns:l="/lib/layout" xmlns:t="/lib/hudson" xmlns:f="/lib/form" xmlns:i="jelly:fmt">
-  <t:summary icon="symbol-logo-docker plugin-ionicons-api">
-    <p>Docker build metadata:</p>
-    <ul>
-      <j:choose>
-        <j:when test="${it.cloudId != null}">
-          <li><b>Cloud:</b> ${it.cloudId}</li>
-        </j:when>
-        <j:otherwise>
-          <li><b>Host:</b> ${it.containerHost}</li>
-        </j:otherwise>
-      </j:choose>
-      <li><b>Container ID:</b> ${it.containerId}</li>
-      <j:if test="${it.taggedId != null}">
-        <li><b>Committed Container ID:</b> ${it.taggedId}</li>
-      </j:if>
-    </ul>
-  </t:summary>
+  <l:userExperimentalFlag var="newBuildPage" flagClassName="jenkins.model.experimentalflags.NewBuildPageUserExperimentalFlag" />
+
+  <!-- The new build page shows these in its details, see DockerDetailFactory -->
+  <j:if test="${!newBuildPage}">
+    <t:summary icon="symbol-logo-docker plugin-ionicons-api">
+      <p>Docker build metadata:</p>
+      <ul>
+        <j:choose>
+          <j:when test="${it.cloudId != null}">
+            <li><b>Cloud:</b> ${it.cloudId}</li>
+          </j:when>
+          <j:otherwise>
+            <li><b>Host:</b> ${it.containerHost}</li>
+          </j:otherwise>
+        </j:choose>
+        <li><b>Container ID:</b> ${it.containerId}</li>
+        <j:if test="${it.taggedId != null}">
+          <li><b>Committed Container ID:</b> ${it.taggedId}</li>
+        </j:if>
+      </ul>
+    </t:summary>
+  </j:if>
 </j:jelly>

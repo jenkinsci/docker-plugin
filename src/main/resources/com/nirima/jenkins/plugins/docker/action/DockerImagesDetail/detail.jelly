@@ -1,0 +1,34 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout">
+  <l:dialog title="${%Docker images}">
+    <table class="jenkins-table">
+      <thead>
+        <tr>
+          <th>${%Image}</th>
+          <th>${%Tags}</th>
+          <th>${%Host}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <j:forEach var="image" items="${it.images}">
+          <tr>
+            <td><a href="${image.url}">${image.id}</a></td>
+            <td>
+              <j:forEach var="tag" items="${image.tags}">
+                <div>${tag}</div>
+              </j:forEach>
+            </td>
+            <td>${image.host}</td>
+          </tr>
+        </j:forEach>
+      </tbody>
+    </table>
+  </l:dialog>
+
+  <button class="jenkins-details__item" data-type="dialog-opener" data-dialog-id="${dialogId}">
+    <div class="jenkins-details__item__icon">
+      <l:icon src="${it.iconClassName}" />
+    </div>
+    <span>${it.displayName}</span>
+  </button>
+</j:jelly>
