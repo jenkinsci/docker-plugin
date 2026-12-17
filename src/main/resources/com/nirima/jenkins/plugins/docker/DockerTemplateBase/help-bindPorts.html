@@ -1,5 +1,18 @@
 <div>
-    Bind ports from inside the container to outside of the host, scheme is hostport:containerport. Same effect as the "-p" or "-P" option on the CLI.
-    
-    <a href="https://docs.docker.com/reference/run/#expose-incoming-ports">Docker documentation</a>
+    Publishes container ports on the Docker host, like the <code>-p</code> option of <code>docker run</code>.
+    Enter one or more bindings separated by spaces.
+    Each binding has the form <code>[host IP:][host port:]container port[/protocol]</code>.
+    <p>Examples:</p>
+    <ul>
+        <li><code>8080:80</code> publishes container port 80 on port 8080 of the Docker host.</li>
+        <li><code>7000:7000 8080:80</code> publishes two ports. Separate bindings with spaces, not commas.</li>
+        <li><code>127.0.0.1:8080:80</code> publishes container port 80 on port 8080, only on the host's loopback address.</li>
+        <li><code>5000:5000/udp</code> publishes a UDP port. TCP is used when no protocol is given.</li>
+        <li><code>80</code> publishes container port 80 on a host port that Docker picks.</li>
+    </ul>
+    Port ranges such as <code>7000-7010:7000-7010</code> are not supported, so list each port.
+    To publish every port that the image declares with <code>EXPOSE</code>, check <i>Bind all declared ports</i> instead,
+    which works like the <code>-P</code> option.
+    <br/>
+    See <a href="https://docs.docker.com/engine/network/port-publishing/">the Docker documentation on publishing ports</a>.
 </div>
