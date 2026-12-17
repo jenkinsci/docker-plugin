@@ -33,6 +33,7 @@ import com.nirima.jenkins.plugins.docker.utils.JenkinsUtils;
 import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.Extension;
+import hudson.RelativePath;
 import hudson.Util;
 import hudson.model.Describable;
 import hudson.model.Descriptor;
@@ -45,6 +46,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -1008,6 +1010,65 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
     }
 
     /**
+     * Finds a mount that shares the agent's remote file system root or its workspace directory between containers.
+     * Bind mounts and named volumes are shared; tmpfs mounts and anonymous volumes belong to a single container.
+     *
+     * @return the target of the first such mount, or {@code null} if there is none.
+     */
+    @CheckForNull
+    static String findMountSharingRemoteFs(List<Mount> mounts, @CheckForNull String remoteFs) {
+        final String root = normalizeContainerPath(remoteFs);
+        if (root == null) {
+            return null;
+        }
+        final String workspace = "/".equals(root) ? "/workspace" : root + "/workspace";
+        for (Mount mount : mounts) {
+            final String target = normalizeContainerPath(mount.getTarget());
+            if (isSharedMount(mount)
+                    && target != null
+                    && (isSameOrAncestor(target, root) || isSameOrAncestor(workspace, target))) {
+                return mount.getTarget();
+            }
+        }
+        return null;
+    }
+
+    private static boolean isSharedMount(Mount mount) {
+        // builds cannot overwrite each other's files through a read-only mount
+        if (Boolean.TRUE.equals(mount.getReadOnly())) {
+            return false;
+        }
+        return mount.getType() == MountType.BIND
+                || mount.getType() == MountType.VOLUME && !Strings.isNullOrEmpty(mount.getSource());
+    }
+
+    /**
+     * Brings a container path to one form for comparison. Windows paths, which start with a drive letter, use
+     * forward slashes and lower case after this, as Windows ignores case in paths.
+     */
+    @CheckForNull
+    private static String normalizeContainerPath(@CheckForNull String path) {
+        if (path == null || path.trim().isEmpty()) {
+            return null;
+        }
+        String normalized = path.trim();
+        if (WINDOWS_DRIVE.matcher(normalized).lookingAt()) {
+            normalized = normalized.replace('\\', '/').toLowerCase(Locale.ROOT);
+        }
+        normalized = normalized.replaceAll("/+", "/");
+        while (normalized.length() > 1 && normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
+    }
+
+    private static final Pattern WINDOWS_DRIVE = Pattern.compile("[A-Za-z]:([\\\\/]|$)");
+
+    private static boolean isSameOrAncestor(String ancestor, String path) {
+        return path.equals(ancestor) || "/".equals(ancestor) && path.startsWith("/") || path.startsWith(ancestor + "/");
+    }
+
+    /**
      * Parses a given mountsString value, appending any {@link Mount}s to the specified lists.
      * @param mounts The strings to be parsed.
      * @param mountListResult List to which any {@link Mount}s should be stored in.
@@ -1449,12 +1510,25 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
     @Extension
     public static class DescriptorImpl extends Descriptor<DockerTemplateBase> {
 
-        public FormValidation doCheckMountsString(@QueryParameter String mountsString) {
+        public FormValidation doCheckMountsString(
+                @QueryParameter String mountsString, @RelativePath("..") @QueryParameter String remoteFs) {
+            final List<Mount> mounts = new ArrayList<>();
             try {
-                final String[] mounts = splitAndFilterEmpty(mountsString, "\n");
-                parseMountsStrings(mounts, new ArrayList<>(), new HashMap<>());
+                parseMountsStrings(splitAndFilterEmpty(mountsString, "\n"), mounts, new HashMap<>());
             } catch (Throwable t) {
                 return FormValidation.error(t.getMessage());
+            }
+            if (Strings.isNullOrEmpty(remoteFs) || remoteFs.trim().isEmpty()) {
+                // the agent then uses the image's working directory, which the form cannot know
+                return FormValidation.ok();
+            }
+            final String sharedTarget = findMountSharingRemoteFs(mounts, remoteFs);
+            if (sharedTarget != null) {
+                return FormValidation.warning(
+                        "The mount on " + sharedTarget
+                                + " overlaps the remote file system root " + remoteFs
+                                + " or its workspace directory, so every agent made from this template shares those files."
+                                + " Concurrent builds of the same job can then use the same workspace and overwrite each other's files.");
             }
             return FormValidation.ok();
         }

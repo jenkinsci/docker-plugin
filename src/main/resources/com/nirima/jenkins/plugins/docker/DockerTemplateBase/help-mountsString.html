@@ -7,5 +7,14 @@
     <br/>
     Example: <code>type=tmpfs,destination=/tmp,tmpfs-noexec=true,tmpfs-size=67108864,tmpfs-mode=1777</code>
     <br/>
+    <p>
+    Bind mounts and named volumes are shared by every container that uses them.
+    Do not mount one over the agent's remote file system root, a directory above it, or its <code>workspace</code> directory:
+    every agent from this template would then use the same workspace, and concurrent builds of a job would overwrite each other's files.
+    The form shows a warning when a mount does this.
+    <br/>
+    A bind mount reads its source from the host that runs the Docker daemon, so the path has to exist on every host that can start these containers.
+    Tools that every build needs are usually better installed in the image.
+    </p>
     See <a href="https://docs.docker.com/engine/reference/commandline/service_create/#add-bind-mounts-volumes-or-memory-filesystems">the official documentation</a>
 </div>
