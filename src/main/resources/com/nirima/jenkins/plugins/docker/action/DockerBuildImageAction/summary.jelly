@@ -1,11 +1,16 @@
 <?jelly escape-by-default='true'?>
-<j:jelly xmlns:j="jelly:core" xmlns:t="/lib/hudson">
-  <t:summary icon="symbol-logo-docker plugin-ionicons-api">
-    <p>Docker image build metadata:</p>
-    <ul>
-      <li><b>Host:</b> ${it.containerHost}</li>
-      <li><b>Original Container ID:</b> ${it.containerId}</li>
-      <li><b>Committed Container ID(s):</b> ${it.tags}</li>
-    </ul>
-  </t:summary>
+<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout" xmlns:t="/lib/hudson">
+  <l:userExperimentalFlag var="newBuildPage" flagClassName="jenkins.model.experimentalflags.NewBuildPageUserExperimentalFlag" />
+
+  <!-- The new build page shows these in its details, see DockerDetailFactory -->
+  <j:if test="${!newBuildPage}">
+    <t:summary icon="symbol-logo-docker plugin-ionicons-api">
+      <p>Docker image build metadata:</p>
+      <ul>
+        <li><b>Host:</b> ${it.containerHost}</li>
+        <li><b>Original Container ID:</b> ${it.containerId}</li>
+        <li><b>Committed Container ID(s):</b> ${it.tags}</li>
+      </ul>
+    </t:summary>
+  </j:if>
 </j:jelly>
