@@ -144,6 +144,8 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
 
     private @CheckForNull String macAddress;
 
+    private @CheckForNull String runtime;
+
     private @CheckForNull List<String> extraHosts;
 
     private @CheckForNull Map<String, String> sysctls;
@@ -603,6 +605,16 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
     }
 
     @CheckForNull
+    public String getRuntime() {
+        return trimToNull(runtime);
+    }
+
+    @DataBoundSetter
+    public void setRuntime(String runtime) {
+        this.runtime = trimToNull(runtime);
+    }
+
+    @CheckForNull
     public List<String> getExtraHosts() {
         return fixEmpty(extraHosts);
     }
@@ -973,6 +985,11 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
             containerConfig.withMacAddress(macAddressOrNull);
         }
 
+        final String runtimeOrNull = getRuntime();
+        if (runtimeOrNull != null && !runtimeOrNull.isEmpty()) {
+            hostConfig(containerConfig).withRuntime(runtimeOrNull);
+        }
+
         final List<String> extraHostsOrNull = getExtraHosts();
         if (CollectionUtils.isNotEmpty(extraHostsOrNull)) {
             hostConfig(containerConfig).withExtraHosts(extraHostsOrNull.toArray(new String[0]));
@@ -1339,6 +1356,9 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         if (!Objects.equals(macAddress, that.macAddress)) {
             return false;
         }
+        if (!Objects.equals(runtime, this.runtime)) {
+            return false;
+        }
         if (!Objects.equals(securityOpts, that.securityOpts)) {
             return false;
         }
@@ -1396,6 +1416,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         result = 31 * result + (tty ? 1 : 0);
         result = 31 * result + (readOnlyRootfs ? 1 : 0);
         result = 31 * result + (macAddress != null ? macAddress.hashCode() : 0);
+        result = 31 * result + (runtime != null ? runtime.hashCode() : 0);
         result = 31 * result + (extraHosts != null ? extraHosts.hashCode() : 0);
         result = 31 * result + (sysctls != null ? sysctls.hashCode() : 0);
         result = 31 * result + (extraDockerLabels != null ? extraDockerLabels.hashCode() : 0);
@@ -1436,6 +1457,7 @@ public class DockerTemplateBase implements Describable<DockerTemplateBase>, Seri
         bldToString(sb, "tty", tty);
         bldToString(sb, "readOnlyRootfs", readOnlyRootfs);
         bldToString(sb, "macAddress'", macAddress);
+        bldToString(sb, "runtime", runtime);
         bldToString(sb, "extraHosts", extraHosts);
         bldToString(sb, "sysctls", sysctls);
         bldToString(sb, "securityOpts", securityOpts);
