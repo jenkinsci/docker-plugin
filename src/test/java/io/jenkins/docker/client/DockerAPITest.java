@@ -226,4 +226,11 @@ class DockerAPITest {
             }
         });
     }
+
+    @Test
+    void getClientThrowsIllegalStateWhenDockerHostUriIsMissing(@SuppressWarnings("unused") JenkinsRule jenkins) {
+        assertThrows(IllegalStateException.class, new DockerAPI(null)::getClient);
+        assertThrows(IllegalStateException.class, new DockerAPI(new DockerServerEndpoint(null, null))::getClient);
+        assertThrows(IllegalStateException.class, new DockerAPI(new DockerServerEndpoint("   ", null))::getClient);
+    }
 }

@@ -172,6 +172,9 @@ public class DockerAPI extends AbstractDescribableImpl<DockerAPI> {
      *         credentials id that cannot be resolved.
      */
     public DockerClient getClient(int activityTimeoutInSeconds) {
+        if (dockerHost == null || trimToNull(dockerHost.getUri()) == null) {
+            throw new IllegalStateException("Docker host URI must be specified");
+        }
         return getOrMakeClient(
                 dockerHost.getUri(), dockerHost.getCredentialsId(), activityTimeoutInSeconds, connectTimeout);
     }
@@ -323,6 +326,9 @@ public class DockerAPI extends AbstractDescribableImpl<DockerAPI> {
      * @throws IOException if anything goes wrong.
      */
     public Socket getSocket() throws IOException {
+        if (dockerHost == null || trimToNull(dockerHost.getUri()) == null) {
+            throw new IOException("Docker host URI must be specified");
+        }
         try {
             final URI uri = new URI(dockerHost.getUri());
             if ("unix".equals(uri.getScheme())) {
