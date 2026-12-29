@@ -8,6 +8,7 @@ import edu.umd.cs.findbugs.annotations.Nullable;
 import hudson.EnvVars;
 import hudson.Extension;
 import hudson.FilePath;
+import hudson.Util;
 import hudson.model.Computer;
 import hudson.model.Node;
 import hudson.model.TaskListener;
@@ -113,15 +114,33 @@ class DockerNodeStepExecution extends StepExecution {
     public boolean start() throws Exception {
         final TaskListener listener = getContext().get(TaskListener.class);
         listener.getLogger().println("Launching new docker node based on " + image);
-        final DockerAPI api;
-        if (dockerHost == null && credentialsId == null) {
-            api = defaultApi();
-        } else {
-            api = new DockerAPI(new DockerServerEndpoint(dockerHost, credentialsId));
-        }
+        final DockerAPI api = resolveApi();
         task = CompletableFuture.supplyAsync(() -> createNode(api, listener));
-        task.thenAccept(node -> invokeBody(node, listener));
+        task.thenAccept(node -> {
+            if (node != null) {
+                invokeBody(node, listener);
+            }
+        });
         return false;
+    }
+
+    private DockerAPI resolveApi() {
+        final String effectiveDockerHost = Util.fixEmptyAndTrim(dockerHost);
+        final String effectiveCredentialsId = Util.fixEmptyAndTrim(credentialsId);
+        if (effectiveDockerHost != null) {
+            return new DockerAPI(new DockerServerEndpoint(effectiveDockerHost, effectiveCredentialsId));
+        }
+        final DockerAPI cloudApi = defaultApi();
+        if (effectiveCredentialsId == null) {
+            return cloudApi;
+        }
+        final String cloudUri = Util.fixEmptyAndTrim(cloudApi.getDockerHost().getUri());
+        return new DockerAPI(
+                new DockerServerEndpoint(cloudUri, effectiveCredentialsId),
+                cloudApi.getConnectTimeout(),
+                cloudApi.getReadTimeout(),
+                cloudApi.getApiVersion(),
+                cloudApi.getHostname());
     }
 
     @Override
@@ -177,12 +196,21 @@ class DockerNodeStepExecution extends StepExecution {
 
     private static DockerAPI defaultApi() {
         for (Cloud cloud : Jenkins.get().clouds) {
-            if (cloud instanceof DockerCloud) {
-                return ((DockerCloud) cloud).getDockerApi();
+            if (cloud instanceof DockerCloud dockerCloud) {
+                final DockerAPI candidate = dockerCloud.getDockerApi();
+                if (hasValidUri(candidate)) {
+                    return candidate;
+                }
             }
         }
         throw new IllegalStateException(
                 "Must either specify dockerHost/credentialsId, or define at least one Docker cloud");
+    }
+
+    private static boolean hasValidUri(DockerAPI api) {
+        return api != null
+                && api.getDockerHost() != null
+                && Util.fixEmptyAndTrim(api.getDockerHost().getUri()) != null;
     }
 
     private void invokeBody(DockerTransientNode node, TaskListener listener) {
