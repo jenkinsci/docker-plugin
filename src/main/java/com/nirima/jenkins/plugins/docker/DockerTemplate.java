@@ -549,6 +549,7 @@ public class DockerTemplate implements Describable<DockerTemplate> {
         final DockerTemplate template = new DockerTemplate(dockerTemplateBase, connector, label, remoteFs, "1");
         template.setMode(Node.Mode.EXCLUSIVE);
         template.setPullStrategy(getPullStrategy());
+        template.setPullTimeout(pullTimeout);
         template.setRemoveVolumes(removeVolumes);
         template.setStopTimeout(stopTimeout);
         template.setRetentionStrategy((DockerOnceRetentionStrategy) retentionStrategy);
