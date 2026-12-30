@@ -50,6 +50,23 @@ class DockerJobTemplatePropertyTest {
         assertEquals("job with docker template", json.getString("name"));
     }
 
+    @Test
+    void cloneWithLabelPreservesTimeouts(JenkinsRule j) {
+        DockerTemplate template = new DockerTemplate(
+                new DockerTemplateBase("jenkins/agent:latest"),
+                new DockerComputerAttachConnector(),
+                "docker-label",
+                "1");
+        template.setPullTimeout(300);
+        template.setStopTimeout(25);
+
+        DockerTemplate queued = template.cloneWithLabel("queued");
+
+        assertEquals("queued", queued.getLabelString());
+        assertEquals(300, queued.getPullTimeout());
+        assertEquals(25, queued.getStopTimeout());
+    }
+
     private static JSONObject findTemplateProperty(JSONArray properties) {
         for (Object o : properties) {
             JSONObject property = (JSONObject) o;
