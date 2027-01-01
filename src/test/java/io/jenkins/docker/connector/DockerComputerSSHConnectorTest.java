@@ -3,11 +3,14 @@ package io.jenkins.docker.connector;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.cloudbees.plugins.credentials.SystemCredentialsProvider;
 import com.cloudbees.plugins.credentials.common.StandardUsernameCredentials;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.dockerjava.api.command.CreateContainerCmd;
+import com.github.dockerjava.api.command.InspectContainerResponse;
 import com.github.dockerjava.api.model.AuthConfig;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.HostConfig;
@@ -21,11 +24,16 @@ import hudson.Functions;
 import hudson.plugins.sshslaves.verifiers.NonVerifyingKeyVerificationStrategy;
 import io.jenkins.docker.client.DockerAPI;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.util.Base64;
 import java.util.Map;
 import jenkins.bouncycastle.api.PEMEncodable;
 import org.jenkinsci.main.modules.instance_identity.InstanceIdentity;
+import org.jenkinsci.plugins.docker.commons.credentials.DockerServerEndpoint;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.jvnet.hudson.test.Issue;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import org.mockito.Mockito;
 import org.testcontainers.DockerClientFactory;
@@ -192,5 +200,56 @@ class DockerComputerSSHConnectorTest extends DockerComputerConnectorTest {
         assertEquals(1, actualBindingsForPort22.length);
         final String actualHostPortSpecForPort22 = actualBindingsForPort22[0].getHostPortSpec();
         assertEquals("3022", actualHostPortSpecForPort22);
+    }
+
+    @Test
+    void addressUsesThePublishedPort() throws IOException {
+        final InspectContainerResponse container =
+                inspectContainer("bridge", "{\"22/tcp\": [{\"HostIp\": \"0.0.0.0\", \"HostPort\": \"32770\"}]}");
+
+        final InetSocketAddress address = DockerComputerSSHConnector.getBindingForPort(dockerApi(), container, 22);
+
+        assertEquals("docker.example.com", address.getHostString());
+        assertEquals(32770, address.getPort());
+    }
+
+    @Test
+    void addressUsesTheContainerPortWithHostNetworking() throws IOException {
+        // Docker doesn't publish any ports for a container that uses the network of its host
+        final InspectContainerResponse container = inspectContainer("host", "{}");
+
+        final InetSocketAddress address = DockerComputerSSHConnector.getBindingForPort(dockerApi(), container, 2222);
+
+        assertEquals("docker.example.com", address.getHostString());
+        assertEquals(2222, address.getPort());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"22/tcp\": null}", "null"})
+    @Issue("https://github.com/jenkinsci/docker-plugin/issues/1156")
+    void unpublishedPortIsReported(String ports) throws IOException {
+        final InspectContainerResponse container = inspectContainer("agents", ports);
+
+        final IOException e = assertThrows(
+                IOException.class, () -> DockerComputerSSHConnector.getBindingForPort(dockerApi(), container, 22));
+
+        assertEquals(
+                "Unable to connect to container 3f4e: its SSH port 22/tcp is not published on the Docker host"
+                        + " (network mode: agents, container status: running)."
+                        + " Check the network and the port bindings of the Docker template.",
+                e.getMessage());
+    }
+
+    private static DockerAPI dockerApi() {
+        final DockerAPI api = Mockito.mock(DockerAPI.class);
+        Mockito.when(api.getDockerHost()).thenReturn(new DockerServerEndpoint("tcp://docker.example.com:2376", null));
+        return api;
+    }
+
+    private static InspectContainerResponse inspectContainer(String networkMode, String ports) throws IOException {
+        final String json =
+                "{\"Id\": \"3f4e\", \"State\": {\"Status\": \"running\"}, \"HostConfig\": {\"NetworkMode\": \""
+                        + networkMode + "\"}, \"NetworkSettings\": {\"Ports\": " + ports + "}}";
+        return new ObjectMapper().readValue(json, InspectContainerResponse.class);
     }
 }
