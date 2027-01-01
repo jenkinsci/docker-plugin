@@ -48,7 +48,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -367,15 +366,28 @@ public class DockerComputerSSHConnector extends DockerComputerConnector {
         return sshKeyStrategy.getSSHLauncher(address, this);
     }
 
-    private static InetSocketAddress getBindingForPort(DockerAPI api, InspectContainerResponse ir, int internalPort) {
+    static InetSocketAddress getBindingForPort(DockerAPI api, InspectContainerResponse ir, int internalPort)
+            throws IOException {
         // get exposed port
         ExposedPort sshPort = new ExposedPort(internalPort);
         Integer port = 22;
         final NetworkSettings networkSettings = ir.getNetworkSettings();
         final Ports ports = networkSettings.getPorts();
-        final Map<ExposedPort, Ports.Binding[]> bindings = ports.getBindings();
         // Get the binding that goes to the port that we're interested in (e.g: 22)
-        final Ports.Binding[] sshBindings = bindings.get(sshPort);
+        final Ports.Binding[] sshBindings = ports != null ? ports.getBindings().get(sshPort) : null;
+        if (sshBindings == null) {
+            final String networkMode = ir.getHostConfig().getNetworkMode();
+            if ("host".equals(networkMode)) {
+                // The container shares the network of its host, where docker doesn't publish any ports:
+                // sshd listens on the host itself.
+                return new InetSocketAddress(
+                        getExternalIP(api, ir, networkSettings, new Ports.Binding[0]), internalPort);
+            }
+            throw new IOException("Unable to connect to container " + ir.getId() + ": its SSH port " + sshPort
+                    + " is not published on the Docker host (network mode: " + networkMode + ", container status: "
+                    + ir.getState().getStatus()
+                    + "). Check the network and the port bindings of the Docker template.");
+        }
         // Find where it's mapped to
         /*
          * TODO This code prioritizes IPv4 localhost over IPv6 localhost (and prioritizes
